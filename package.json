@@ -1,0 +1,39 @@
+{
+  "name": "dark-pattern-detector",
+  "version": "1.0.0",
+  "description": "Digital shield against e-commerce manipulation. An AI-powered Dark Pattern Detector designed to unmask fake timers, artificial scarcity, and legal opacity.",
+  "main": "tailwind.config.js",
+  "scripts": {
+    "test": "vitest run",
+    "build": "tsc -b && vite build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BlockFrame/dark-pattern-detector.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/BlockFrame/dark-pattern-detector/issues"
+  },
+  "homepage": "https://github.com/BlockFrame/dark-pattern-detector#readme",
+  "dependencies": {
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.37",
+    "@types/node": "^25.3.3",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.4",
+    "autoprefixer": "^10.4.27",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1",
+    "vitest": "^4.0.18"
+  }
+}
