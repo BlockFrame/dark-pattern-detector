@@ -8,17 +8,20 @@ module.exports = {
         extend: {
             colors: {
                 brand: {
-                    obsidian: '#0B0E14',
-                    cyan: '#00F2FF',
-                    warning: '#FF3D00',
+                    obsidian: '#111827',
+                    cyan: '#00D7C7',
+                    warning: '#F97316',
+                    coral: '#FF6B6B',
+                    mint: '#9AF5C9',
+                    ink: '#172033',
                 }
             },
             backdropBlur: {
                 xs: '2px',
             },
             fontFamily: {
-                sans: ['Inter', 'sans-serif'],
-                mono: ['JetBrains Mono', 'monospace'],
+                sans: ['Aptos', 'Manrope', 'ui-sans-serif', 'sans-serif'],
+                mono: ['JetBrains Mono', 'SFMono-Regular', 'monospace'],
             },
             keyframes: {
                 slide: {

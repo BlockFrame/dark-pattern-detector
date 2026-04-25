@@ -1,37 +1,58 @@
 import { useEffect, useState } from 'react';
 import { NeuralCard } from './NeuralCard';
 
+const hasChromeExtensionApi = () =>
+    typeof chrome !== 'undefined' &&
+    Boolean(chrome.storage?.local && chrome.runtime?.onMessage);
+
 export const SidePanel = () => {
     const [history, setHistory] = useState<any[]>([]);
     const [isEnabled, setIsEnabled] = useState(true);
     const [isLoading, setIsLoading] = useState(false);
+    const [trustScore, setTrustScore] = useState<number>(100);
+    const [currentDomain, setCurrentDomain] = useState<string>('');
 
-    const loadHistory = () => {
+    const loadData = () => {
+        if (!hasChromeExtensionApi()) return;
+
+        chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+            if (tab && tab.url) {
+                try {
+                    const hostname = new URL(tab.url).hostname;
+                    setCurrentDomain(hostname);
+                    
+                    // Request trust score
+                    chrome.runtime.sendMessage({ type: 'GET_TRUST_SCORE', url: tab.url }).catch(() => {});
+                } catch (e) {}
+            }
+        });
+
         chrome.storage.local.get(['detectionHistory']).then((res) => {
             if (Array.isArray(res.detectionHistory)) {
-                // Mostriamo i più recenti in alto
                 setHistory(res.detectionHistory.reverse());
             }
         });
     };
 
     useEffect(() => {
-        loadHistory();
+        loadData();
 
-        // Load toggle state
+        if (!hasChromeExtensionApi()) return;
+
         chrome.storage.local.get(['extensionEnabled']).then((res) => {
-            setIsEnabled(res.extensionEnabled !== false); // default true
+            setIsEnabled(res.extensionEnabled !== false);
         });
 
-        // Ascoltiamo nuovi update dal background
         const messageListener = (msg: any) => {
             if (msg.type === 'NEW_FINDINGS_AVAILABLE') {
                 setIsLoading(false);
-                loadHistory();
+                loadData();
             } else if (msg.type === 'ANALYSIS_STARTED') {
                 setIsLoading(true);
             } else if (msg.type === 'ANALYSIS_FAILED') {
                 setIsLoading(false);
+            } else if (msg.type === 'TRUST_SCORE_UPDATED') {
+                setTrustScore(msg.payload);
             }
         };
         chrome.runtime.onMessage.addListener(messageListener);
@@ -44,117 +65,157 @@ export const SidePanel = () => {
     const toggleExtension = () => {
         const newState = !isEnabled;
         setIsEnabled(newState);
+        if (!hasChromeExtensionApi()) return;
         chrome.storage.local.set({ extensionEnabled: newState });
     };
 
-    const handleHighlight = async (snippets: string[]) => {
-        // Troviamo la tab attiva della finestra corrente
+    const handleDeepScan = async () => {
+        setIsLoading(true);
+        if (!hasChromeExtensionApi() || !chrome.tabs) return;
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-
         if (tab?.id) {
-            // Iniettiamo un piccolo script per evidenziare i frammenti trovati
-            chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                func: (snippetsToHighlight) => {
-                    // Ricerca basica rudimentale nel DOM per evidenziare text nodes
-                    const createHighlight = (node: Node) => {
-                        // In un'estensione complessa qui si userebbe mark.js o si farebbe un replace sicuro 
-                        // sui text nodes senza distruggere i listener.
-                        // Per MVP: Creiamo un contorno o cambiamo lo sfondo dell'elemento padre.
+            chrome.tabs.sendMessage(tab.id, { type: 'TRIGGER_DEEP_SCAN' }).catch(() => setIsLoading(false));
+        }
+    };
 
-                        const parent = node.parentElement;
-                        if (parent) {
-                            // Stile "Neural Glass" iniettato nella pagina host
-                            parent.style.border = '2px solid #00F2FF';
-                            parent.style.boxShadow = '0 0 15px rgba(0,242,255,0.5)';
-                            parent.style.backgroundColor = 'rgba(0,242,255,0.1)';
-                            parent.style.transition = 'all 0.3s ease';
-
-                            // Scrolla in vista
-                            parent.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-                            // Rimuovi highlight dopo 5 secondi
-                            setTimeout(() => {
-                                parent.style.border = '';
-                                parent.style.boxShadow = '';
-                                parent.style.backgroundColor = '';
-                            }, 5000);
-                        }
-                    };
-
-                    const walkDOM = (node: Node) => {
-                        if (node.nodeType === Node.TEXT_NODE) {
-                            const content = node.textContent;
-                            if (content && snippetsToHighlight.some(s => content.includes(s))) {
-                                createHighlight(node);
-                            }
-                        } else {
-                            if (['SCRIPT', 'STYLE'].includes((node as HTMLElement).tagName)) return;
-                            node.childNodes.forEach(walkDOM);
-                        }
-                    };
-
-                    walkDOM(document.body);
-                },
-                args: [snippets]
+    const generateWhistleblowerReport = () => {
+        if (history.length === 0) return;
+        
+        let reportContent = `DARK PATTERN AUDIT REPORT\\nGenerated by Wired Frame Detector\\n\\n`;
+        reportContent += `Domain: ${currentDomain}\\nTrust Score: ${trustScore}/100\\nDate: ${new Date().toISOString()}\\n\\n`;
+        reportContent += `=========================================\\n\\n`;
+        
+        const domainHistory = history.filter(h => h.domain === currentDomain);
+        if (domainHistory.length === 0) {
+            reportContent += "No violations detected on this domain.\\n";
+        } else {
+            domainHistory.forEach((h, i) => {
+                reportContent += `--- Audit ${i + 1} ---\\n`;
+                reportContent += `URL: ${h.url}\\n\\n`;
+                h.findings.forEach((v: any, j: number) => {
+                    if (v.violation_detected) {
+                        reportContent += `Violation ${j + 1}: ${v.pattern_category}\\n`;
+                        reportContent += `Severity: ${v.severity_score}/5\\n`;
+                        reportContent += `Legal Reference: ${v.legal_reference}\\n`;
+                        reportContent += `Found Text: "${v.highlight_target}"\\n`;
+                        reportContent += `Explanation: ${v.explanation_en}\\n\\n`;
+                    }
+                });
             });
+        }
+        
+        const blob = new Blob([reportContent], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `wired-frame-report-${currentDomain}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    };
+
+    const handleHighlight = async (snippets: string[]) => {
+        if (!hasChromeExtensionApi() || !chrome.tabs) return;
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab?.id) {
+            // Re-trigger highlighting for specific snippets
+            chrome.tabs.sendMessage(tab.id, {
+                type: 'HIGHLIGHT_ELEMENTS',
+                payload: snippets.map(s => ({
+                    violation_detected: true,
+                    highlight_target: s,
+                    pattern_category: "Manually Highlighted",
+                    explanation_it: "Hai richiesto di evidenziare questo elemento.",
+                    severity_score: 1,
+                    legal_reference: "User Request"
+                }))
+            }).catch(() => {});
         }
     };
 
     return (
-        <div className="p-4 bg-brand-obsidian min-h-screen">
-            <header className="mb-6 flex flex-col items-center border-b border-brand-cyan/20 pb-4 relative">
-                <h1 className="text-2xl font-black tracking-widest text-[#00F2FF] text-glow uppercase">Wired Frame</h1>
-                <p className="text-xs text-brand-cyan/70 tracking-widest mt-1">Dark Pattern Detector</p>
+        <div className="app-shell p-4">
+            <header className="neural-glass mb-5 flex flex-col items-start rounded-lg p-4 relative overflow-hidden">
+                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-cyan via-brand-coral to-brand-mint opacity-80"></div>
+                
+                <div className="flex justify-between w-full items-start">
+                    <div>
+                        <p className="glass-pill mb-3 rounded px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-brand-ink/70">
+                            Dark Pattern Detector
+                        </p>
+                        <h1 className="text-2xl font-black tracking-wide text-brand-ink text-glow uppercase">Wired Frame</h1>
+                        <p className="mt-1 max-w-[200px] text-xs leading-relaxed text-brand-ink/65 truncate" title={currentDomain}>
+                            {currentDomain || "Nessun dominio attivo"}
+                        </p>
+                    </div>
+                    
+                    <div className="flex flex-col items-end gap-3">
+                        <button
+                            onClick={toggleExtension}
+                            aria-label={isEnabled ? 'Disattiva detector' : 'Attiva detector'}
+                            className={`h-6 w-11 rounded-full p-1 transition-all duration-300 ease-in-out flex items-center border ${isEnabled ? 'bg-brand-cyan/70 border-white/70 shadow-[0_8px_22px_rgba(0,215,199,0.34)]' : 'bg-white/35 border-white/60'}`}
+                        >
+                            <div className={`h-4 w-4 bg-white rounded-full transform transition-transform duration-300 shadow-md ${isEnabled ? 'translate-x-5' : 'translate-x-0'}`}></div>
+                        </button>
 
-                <div className="absolute right-0 top-2 flex items-center">
-                    <button
-                        onClick={toggleExtension}
-                        className={`w-10 h-5 rounded-full p-1 transition-colors duration-300 ease-in-out flex items-center ${isEnabled ? 'bg-brand-cyan shadow-[0_0_10px_rgba(0,242,255,0.4)]' : 'bg-gray-600'}`}
+                        <div className="flex flex-col items-end">
+                            <span className="text-[10px] uppercase font-bold text-brand-ink/50 tracking-widest">Trust Score</span>
+                            <span className={`font-mono font-black text-2xl ${trustScore > 70 ? 'text-emerald-500' : trustScore > 40 ? 'text-amber-500' : 'text-rose-500'}`}>
+                                {trustScore}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex gap-2 mt-4 w-full">
+                    <button 
+                        onClick={handleDeepScan}
+                        disabled={!isEnabled || isLoading}
+                        className="flex-1 glass-button text-brand-ink text-xs font-bold py-2 rounded transition-all tracking-widest disabled:opacity-50"
                     >
-                        <div className={`w-3 h-3 bg-brand-obsidian rounded-full transform transition-transform duration-300 ${isEnabled ? 'translate-x-5' : 'translate-x-0'}`}></div>
+                        Deep Scan
+                    </button>
+                    <button 
+                        onClick={generateWhistleblowerReport}
+                        disabled={history.length === 0}
+                        className="flex-1 bg-brand-ink text-white text-xs font-bold py-2 rounded transition-all tracking-widest disabled:opacity-50 hover:bg-brand-ink/80"
+                    >
+                        Report PDF/TXT
                     </button>
                 </div>
             </header>
 
             {!isEnabled ? (
-                <div className="text-center text-red-500 font-bold tracking-widest uppercase text-sm mt-10 p-6 rounded-xl border border-red-500/20 bg-red-500/10">
-                    [ Detector Offline ]
+                <div className="neural-glass mt-10 rounded-lg p-6 text-center text-sm font-bold uppercase tracking-widest text-brand-coral">
+                    Detector offline
                 </div>
             ) : (
                 <div className="space-y-4">
                     {isLoading && (
-                        <div className="neural-glass p-6 rounded-xl text-center border-brand-cyan/50 animate-pulse relative overflow-hidden">
+                        <div className="neural-glass p-6 rounded-lg text-center animate-pulse relative overflow-hidden">
                             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-brand-cyan to-transparent animate-[slide_2s_linear_infinite]"></div>
-                            <p className="text-brand-cyan font-mono text-sm tracking-widest">ANALYSIS IN PROGRESS...</p>
+                            <p className="text-brand-ink font-mono text-sm tracking-widest">Analisi in corso...</p>
                         </div>
                     )}
 
                     {history.length === 0 && !isLoading ? (
-                        <div className="text-center text-gray-500 text-sm mt-10 neural-glass p-6 rounded-xl">
+                        <div className="text-center text-brand-ink/60 text-sm mt-10 neural-glass p-6 rounded-lg leading-relaxed">
                             Sistemi di rilevamento attivi.<br />Nessuna anomalia riscontrata finora.
                         </div>
                     ) : (
-                        history.map((h, i) => (
+                        history.filter(h => h.domain === currentDomain).map((h, i) => (
                             <NeuralCard key={i} finding={h} onHighlight={handleHighlight} />
                         ))
                     )}
+                    
+                    {history.filter(h => h.domain === currentDomain).length === 0 && history.length > 0 && (
+                         <div className="text-center text-brand-ink/60 text-sm mt-10 neural-glass p-6 rounded-lg leading-relaxed">
+                         Nessuna anomalia per {currentDomain}.<br />Sono presenti dati per altri siti.
+                     </div>
+                    )}
                 </div>
             )}
-
-            <footer className="mt-8 pt-4 border-t border-brand-cyan/20 flex flex-col items-center gap-2">
-                <p className="text-[10px] text-gray-500 text-center uppercase tracking-widest max-w-xs leading-relaxed">
-                    ⚠ Disclaimer: Report generato da IA.<br />Verifica sempre le policy ufficiali del sito.
-                </p>
-                <a
-                    href="https://github.com/WiredFrame/dark-pattern-detector/issues/new?title=[Feedback]:%20&body=Please%20describe%20your%20feedback%20or%20the%20false%20positive/negative%20you%20encountered...%0A%0AURL:%20&labels=feedback"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-brand-cyan/70 hover:text-brand-cyan transition-colors underline decoration-brand-cyan/30 underline-offset-4 mt-2"
-                >
-                    Report False Positive
-                </a>
-            </footer>
         </div>
     );
 };
