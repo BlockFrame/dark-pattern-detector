@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { copyFileSync } from 'fs';
+import { copyFileSync, cpSync } from 'fs';
 
 export default defineConfig({
   plugins: [
@@ -10,6 +10,9 @@ export default defineConfig({
       name: 'copy-manifest',
       generateBundle() {
         copyFileSync(resolve(__dirname, 'manifest.json'), resolve(__dirname, 'dist/manifest.json'));
+        
+        // Copy _locales directory recursively
+        cpSync(resolve(__dirname, '_locales'), resolve(__dirname, 'dist/_locales'), { recursive: true });
       }
     }
   ],

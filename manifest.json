@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Wired Frame: Dark Pattern Detector",
+  "name": "__MSG_extensionName__",
   "version": "1.0.0",
-  "description": "AI-Native Chrome Extension to detect Dark Patterns and verify legal data.",
+  "description": "__MSG_extensionDescription__",
+  "default_locale": "en",
   "permissions": [
     "sidePanel",
     "storage",
     "scripting",
-    "activeTab"
+    "activeTab",
+    "tabs"
   ],
   "host_permissions": [
     "https://openrouter.ai/*",
@@ -31,6 +33,6 @@
     "default_path": "index.html"
   },
   "action": {
-    "default_title": "Open Wired Frame"
+    "default_title": "Open Dark Pattern Detector"
   }
 }

@@ -1,0 +1,98 @@
+{
+  "extensionName": {
+    "message": "Dark Pattern Detector"
+  },
+  "extensionDescription": {
+    "message": "Estensione Chrome IA per rilevare Dark Pattern e verificare normative EU."
+  },
+  "panelTitle": {
+    "message": "Wired Frame"
+  },
+  "noActiveDomain": {
+    "message": "Nessun dominio attivo"
+  },
+  "deactivateDetector": {
+    "message": "Disattiva detector"
+  },
+  "activateDetector": {
+    "message": "Attiva detector"
+  },
+  "trustScore": {
+    "message": "Trust Score"
+  },
+  "trustScoreUnrated": {
+    "message": "-"
+  },
+  "deepScan": {
+    "message": "Deep Scan"
+  },
+  "baseScan": {
+    "message": "Analizza Sito"
+  },
+  "reportPdfTxt": {
+    "message": "Report PDF/TXT"
+  },
+  "detectorOffline": {
+    "message": "Detector offline"
+  },
+  "analysisInProgress": {
+    "message": "Analisi in corso..."
+  },
+  "systemsActiveNoAnomalies": {
+    "message": "Sistemi di rilevamento attivi.\nNessuna anomalia riscontrata finora."
+  },
+  "noAnomaliesOtherData": {
+    "message": "Nessuna anomalia per questo dominio.\nSono presenti dati per altri siti."
+  },
+  "severity": {
+    "message": "Gravità"
+  },
+  "legalReference": {
+    "message": "Riferimento Legale"
+  },
+  "whatToKnow": {
+    "message": "Cosa sapere"
+  },
+  "howToDefend": {
+    "message": "Come difendersi"
+  },
+  "highlightAgain": {
+    "message": "Evidenzia Ancora"
+  },
+  "manualHighlightPattern": {
+    "message": "Evidenziato Manualmente"
+  },
+  "manualHighlightExplanation": {
+    "message": "Hai richiesto di evidenziare questo elemento."
+  },
+  "manualHighlightLegal": {
+    "message": "Richiesta Utente"
+  },
+  "reportTitle": {
+    "message": "REPORT AUDIT DARK PATTERN"
+  },
+  "reportGeneratedBy": {
+    "message": "Generato da Dark Pattern Detector"
+  },
+  "reportDomain": {
+    "message": "Dominio"
+  },
+  "reportDate": {
+    "message": "Data"
+  },
+  "reportNoViolations": {
+    "message": "Nessuna violazione rilevata su questo dominio."
+  },
+  "reportAudit": {
+    "message": "Audit"
+  },
+  "reportViolation": {
+    "message": "Violazione"
+  },
+  "reportFoundText": {
+    "message": "Testo Trovato"
+  },
+  "reportExplanation": {
+    "message": "Spiegazione"
+  }
+}
